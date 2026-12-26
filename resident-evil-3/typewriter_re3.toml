@@ -1,0 +1,8 @@
+# Settings of the typewriter mod. Restart the game after changing them.
+
+# The port of typewriter, if you have changed it there.
+port = 7373
+
+# Sends the selected item of a menu or the inventory: a letter, a digit or F1 to
+# F24. Choose a key that the game does not use.
+key = "T"

@@ -1,0 +1,13 @@
+[package]
+name = "typewriter_re3"
+description = "Send text from Resident Evil 3 Remake to typewriter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+re-engine = { path = "../re-engine" }
