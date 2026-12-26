@@ -1,0 +1,59 @@
+# typewriter for Resident Evil 3 Remake
+
+Sends text from the game to typewriter:
+
+| Text                   | When                                              | Label      |
+| ---------------------- | ------------------------------------------------- | ---------- |
+| Subtitles              | when each line appears                            | `subtitle` |
+| Notes and files        | when one is opened, with all of its pages         | `note`     |
+| Menus and inventory    | when you press X: the selected item and its text  | `item`     |
+
+The mod only reads. It does not change the game, its files or your saves.
+
+## Install
+
+1. Download `REFramework.zip` from the
+   [nightly builds of REFramework](https://github.com/praydog/REFramework-nightly/releases)
+   and put only its `dinput8.dll` into the game folder, next to `re3.exe`.
+2. Put `typewriter_re3.dll` and `typewriter_re3.toml` into
+   `reframework\plugins` in the game folder. Create the folders if they do not
+   exist.
+3. Start typewriter and the game, in any order.
+
+To find the game folder in Steam, right-click the game and choose Manage >
+Browse local files.
+
+## Settings
+
+`typewriter_re3.toml` contains the key and the port of typewriter. Restart the
+game after changing it.
+
+## Remove
+
+Delete `typewriter_re3.dll` and `typewriter_re3.toml`. If you do not use
+REFramework for anything else, also delete these from the game folder:
+
+- `dinput8.dll`
+- `reframework` (folder)
+- `re2_fw_config.txt`, `ref_ui.ini` and the files that start with
+  `re2_framework_log`
+- `reframework_accessed_files.txt` and `reframework_loose_files.txt`
+
+## Tested with
+
+- Resident Evil 3 Remake on Steam, build 24468913, with ray tracing support, in
+  Japanese
+- REFramework nightly 01481 (186a343)
+
+The mod needs REFramework with plugin API 1.17 or later. An update of the game
+can break a part of the mod. That part then switches itself off and writes one
+line with `[typewriter]` to `re2_framework_log.txt`; the game keeps running.
+
+## Limits
+
+- The key follows the keyboard or controller selection, not the mouse pointer.
+- In the list of saves, the game mode can be wrong, and an empty slot sends the
+  headings of the list.
+- The version of the game without ray tracing (`dx11_non-rt` in Steam) is not
+  supported by REFramework's nightly builds.
+- Text that appears while typewriter is closed is not sent later.
