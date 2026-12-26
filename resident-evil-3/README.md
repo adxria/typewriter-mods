@@ -51,7 +51,8 @@ line with `[typewriter]` to `re2_framework_log.txt`; the game keeps running.
 
 ## Limits
 
-- The key follows the keyboard or controller selection, not the mouse pointer.
+- The key follows the selected item, not the mouse pointer.
+- The item box and playing with a controller have not been tested.
 - In the list of saves, the game mode can be wrong, and an empty slot sends the
   headings of the list.
 - The version of the game without ray tracing (`dx11_non-rt` in Steam) is not
