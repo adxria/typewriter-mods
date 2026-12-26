@@ -8,7 +8,7 @@ use std::{
 use re_engine::{
     Feature, Result,
     api::{self, Argument, Object},
-    components, message,
+    components, is_shown, message,
     text::clean,
     texts,
 };
@@ -68,13 +68,17 @@ fn item_in_inventory() -> Result<Option<String>> {
             continue;
         }
         let mut parts = Vec::new();
-        for field in ["NameStr", "DetailStr"] {
-            let text = caption.field(field)?.map(Object::to_text);
-            parts.extend(
-                text.map(|text| clean(&text))
-                    .filter(|text| !text.is_empty()),
-            );
+        // The strings stay when the inventory is closed or another tab is open.
+        for (field, element) in [("NameStr", "NameText"), ("DetailStr", "DetailText")] {
+            let Some(element) = caption.field(element)? else {
+                continue;
+            };
+            if is_shown(element)? {
+                let text = caption.field(field)?.map(Object::to_text);
+                parts.extend(text.map(|text| clean(&text)));
+            }
         }
+        parts.retain(|text| !text.is_empty());
         if !parts.is_empty() {
             return Ok(Some(parts.join("\n")));
         }

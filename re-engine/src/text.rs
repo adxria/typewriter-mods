@@ -34,21 +34,29 @@ fn mark_length(text: &str) -> Option<usize> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Page {
     pub text: String,
-    /// When it appears and disappears, in seconds after the first page began.
-    pub time: Option<(f32, f32)>,
+    /// The seconds between the turn of the page and the moment it appears.
+    pub delay: f32,
 }
 
-/// Splits a text at `<PAGE>`. The times of all pages are at its start.
+/// Splits a text at `<PAGE>`. Marks such as `<TIME 0.5,2>` at the start say when
+/// each page appears and disappears. The engine turns a page when the one before
+/// it disappears, even if there is a pause between them.
 pub fn pages(text: &str) -> Vec<Page> {
     let mut times = text.split("<TIME ").skip(1).map(|rest| {
         let (time, _) = rest.split_once('>')?;
         let (start, end) = time.split_once(',')?;
         Some((start.trim().parse().ok()?, end.trim().parse().ok()?))
     });
+    let mut turned = 0.0;
     text.split("<PAGE>")
-        .map(|page| Page {
-            text: clean(page),
-            time: times.next().flatten(),
+        .map(|page| {
+            let (start, end) = times.next().flatten().unwrap_or((turned, turned));
+            let delay = f32::max(start - turned, 0.0);
+            turned = end;
+            Page {
+                text: clean(page),
+                delay,
+            }
         })
         .collect()
 }
@@ -76,17 +84,18 @@ mod tests {
 
     #[test]
     fn splits_pages() {
-        let page = |text: &str, time| Page {
+        let page = |text: &str, delay| Page {
             text: text.to_owned(),
-            time,
+            delay,
         };
-        assert_eq!(pages("一つ"), [page("一つ", None)]);
+        assert_eq!(pages("一つ"), [page("一つ", 0.0)]);
         assert_eq!(
-            pages("<TIME 0.5,2><TIME 3.25,4>一つ<PAGE>\r\n二つ<PAGE>三つ"),
+            pages("<TIME 0.5,2><TIME 2,3><TIME 4.25,5>一つ<PAGE>\r\n二つ<PAGE>三つ<PAGE>四つ"),
             [
-                page("一つ", Some((0.5, 2.0))),
-                page("二つ", Some((3.25, 4.0))),
-                page("三つ", None)
+                page("一つ", 0.5),
+                page("二つ", 0.0),
+                page("三つ", 1.25),
+                page("四つ", 0.0)
             ]
         );
     }

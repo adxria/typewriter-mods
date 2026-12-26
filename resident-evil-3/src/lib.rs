@@ -15,7 +15,7 @@ use re_engine::{
 const CONFIG_FILE: &str = "typewriter_re3.toml";
 const DEFAULTS: Config = Config {
     port: 7373,
-    key: b'T' as u16,
+    key: b'X' as u16,
 };
 
 /// The title of the game window.

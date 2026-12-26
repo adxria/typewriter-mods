@@ -51,7 +51,14 @@ pub fn message_of_text(text: Object) -> Result<String> {
     Ok(named)
 }
 
-/// All visible texts inside a control, from top to bottom. `skip` leaves out a
+/// Whether the engine really draws a `via.gui.Text`. A text that is hidden,
+/// empty or waiting for its time has no size.
+pub fn is_shown(text: Object) -> Result<bool> {
+    Ok(text.call("get_ActualVisible", &[])?.bool()
+        && text.call("get_DisplaySize", &[])?.width() > 0.0)
+}
+
+/// All texts that a control shows, from top to bottom. `skip` leaves out a
 /// part of the interface.
 pub fn texts(control: Object, skip: &dyn Fn(Object) -> Result<bool>) -> Result<Vec<String>> {
     let mut found = Vec::new();
@@ -74,9 +81,11 @@ fn collect(
     while let Some(child) = next {
         if child.call("get_Visible", &[])?.bool() && !skip(child)? {
             if child.is_a("via.gui.Text")? {
-                let text = clean(&message_of_text(child)?);
-                if !text.is_empty() {
-                    found.push(text);
+                if is_shown(child)? {
+                    let text = clean(&message_of_text(child)?);
+                    if !text.is_empty() {
+                        found.push(text);
+                    }
                 }
             } else if child.is_a("via.gui.Control")? {
                 collect(child, skip, depth + 1, found)?;

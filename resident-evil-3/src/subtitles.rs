@@ -6,7 +6,7 @@
 use std::{
     ffi::{c_int, c_void},
     sync::{Mutex, PoisonError},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use re_engine::{
@@ -30,11 +30,10 @@ static SHOWN: Mutex<Vec<Subtitle>> = Mutex::new(Vec::new());
 
 struct Subtitle {
     place: Kept,
-    started: Instant,
     /// Empty until the game has set the text.
     pages: Vec<Page>,
-    /// The first page that has not been sent.
-    next: usize,
+    progress: Progress,
+    last_frame: Instant,
 }
 
 pub fn start() {
@@ -58,9 +57,9 @@ extern "C" fn before_start(
         let place = unsafe { api::hooked_object(arguments, 2, PLACE) }?;
         let subtitle = Subtitle {
             place: Kept::new(place)?,
-            started: Instant::now(),
             pages: Vec::new(),
-            next: 0,
+            progress: Progress::default(),
+            last_frame: Instant::now(),
         };
         let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
         shown.retain(|other| other.place.object() != place);
@@ -96,12 +95,17 @@ impl Subtitle {
         let Some(text) = place.get("get_TextElem")? else {
             return Ok(false);
         };
+        let passed = self.last_frame.elapsed();
+        self.last_frame = Instant::now();
+        // The game hides subtitles while it is paused.
+        if !text.call("get_ActualVisible", &[])?.bool() {
+            return Ok(true);
+        }
         if self.pages.is_empty() {
             self.pages = pages(&message_of_text(text)?);
         }
         let page = page_number(text)?;
-        let elapsed = self.started.elapsed().as_secs_f32();
-        if let Some(text) = appeared(&self.pages, &mut self.next, page, elapsed) {
+        if let Some(text) = self.progress.appeared(&self.pages, page, passed) {
             send("subtitle", text);
         }
         Ok(true)
@@ -114,17 +118,34 @@ fn page_number(text: Object) -> Result<usize> {
     Ok(usize::from(page))
 }
 
-/// The text of `page` if it has just appeared. `next` is the first page that has
-/// not been sent, `elapsed` the time in seconds since the subtitle started.
-fn appeared(pages: &[Page], next: &mut usize, page: usize, elapsed: f32) -> Option<String> {
-    let shown = pages.get(page).filter(|_| page >= *next)?;
-    // The first page can begin with a pause.
-    let start = shown.time.map_or(0.0, |(start, _)| start);
-    if page == 0 && elapsed < start {
-        return None;
+/// Which page the game has turned to.
+#[derive(Default)]
+struct Progress {
+    page: usize,
+    /// How long ago the page was turned, without the time in the pause menu.
+    age: Duration,
+    sent: bool,
+}
+
+impl Progress {
+    /// The text of `page` if it has just appeared. `passed` is the time since
+    /// the last frame.
+    fn appeared(&mut self, pages: &[Page], page: usize, passed: Duration) -> Option<String> {
+        if page == self.page {
+            self.age += passed;
+        } else {
+            *self = Self {
+                page,
+                ..Self::default()
+            };
+        }
+        let shown = pages.get(page)?;
+        if self.sent || self.age.as_secs_f32() < shown.delay {
+            return None;
+        }
+        self.sent = true;
+        Some(shown.text.clone())
     }
-    *next = page + 1;
-    Some(shown.text.clone())
 }
 
 #[cfg(test)]
@@ -133,13 +154,20 @@ mod tests {
 
     #[test]
     fn sends_every_page_once_when_it_appears() {
-        let pages = pages("<TIME 2,3><TIME 3,4>一つ<PAGE>二つ");
-        let mut next = 0;
-        assert_eq!(appeared(&pages, &mut next, 0, 0.5), None);
-        assert_eq!(appeared(&pages, &mut next, 0, 2.0).as_deref(), Some("一つ"));
-        assert_eq!(appeared(&pages, &mut next, 0, 2.5), None);
-        assert_eq!(appeared(&pages, &mut next, 1, 3.0).as_deref(), Some("二つ"));
-        assert_eq!(appeared(&pages, &mut next, 1, 3.5), None);
-        assert_eq!(appeared(&pages, &mut next, 2, 4.0), None);
+        let pages = pages("<TIME 2,3><TIME 3,4><TIME 5,6>一つ<PAGE>二つ<PAGE>三つ");
+        let mut progress = Progress::default();
+        let mut after =
+            |seconds, page| progress.appeared(&pages, page, Duration::from_secs_f32(seconds));
+        assert_eq!(after(1.5, 0), None);
+        assert_eq!(after(0.5, 0).as_deref(), Some("一つ"));
+        assert_eq!(after(0.5, 0), None);
+        assert_eq!(after(0.5, 1).as_deref(), Some("二つ"));
+        assert_eq!(after(0.5, 1), None);
+        // The third page is turned early.
+        assert_eq!(after(0.5, 2), None);
+        assert_eq!(after(0.9, 2), None);
+        assert_eq!(after(0.1, 2).as_deref(), Some("三つ"));
+        // After the last page, the game turns to one that does not exist.
+        assert_eq!(after(1.0, 3), None);
     }
 }

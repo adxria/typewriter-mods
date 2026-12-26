@@ -377,6 +377,11 @@ impl Value {
         self.data[0] as u8 != 0
     }
 
+    /// The width in a `via.Size`.
+    pub fn width(&self) -> f32 {
+        f32::from_bits(self.data[0] as u32)
+    }
+
     pub fn guid(&self) -> Guid {
         Guid([self.data[0], self.data[1]])
     }

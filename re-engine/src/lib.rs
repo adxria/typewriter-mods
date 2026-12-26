@@ -12,7 +12,7 @@ mod sender;
 pub mod text;
 
 pub use feature::Feature;
-pub use gui::{components, message, message_of_text, texts};
+pub use gui::{components, is_shown, message, message_of_text, texts};
 pub use sender::Sender;
 
 /// Errors only end up in the log, so a sentence is enough.
