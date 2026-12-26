@@ -17,10 +17,10 @@ impl Config {
     /// defaults apply.
     pub fn load(name: &str, defaults: Self) -> Result<Self> {
         let path = folder()?.join(name);
-        match fs::read_to_string(&path) {
+        match fs::read_to_string(path) {
             Ok(content) => defaults.with(&content),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(defaults),
-            Err(error) => Err(format!("could not read {}: {error}", path.display())),
+            Err(error) => Err(format!("could not read the file: {error}")),
         }
         .map_err(|error| format!("{name}: {error}"))
     }
@@ -28,7 +28,8 @@ impl Config {
     /// Replaces the settings that `content` names. The file is a small part of
     /// TOML: names with numbers or quoted words, and comments.
     fn with(mut self, content: &str) -> Result<Self> {
-        for line in content.lines() {
+        // Some editors put an invisible mark at the start.
+        for line in content.trim_start_matches('\u{feff}').lines() {
             let line = line.split('#').next().unwrap_or_default().trim();
             if line.is_empty() {
                 continue;
@@ -85,7 +86,9 @@ mod tests {
     #[test]
     fn missing_settings_keep_the_default() {
         assert_eq!(DEFAULTS.with("").unwrap(), DEFAULTS);
-        let config = DEFAULTS.with("# comment\n\nport = 8000 # why\n").unwrap();
+        let config = DEFAULTS
+            .with("\u{feff}# comment\n\nport = 8000 # why\n")
+            .unwrap();
         assert_eq!(
             config,
             Config {
