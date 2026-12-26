@@ -51,14 +51,9 @@ extern "C" fn before_named(
     _: *const *mut c_void,
     _: u64,
 ) -> c_int {
-    FEATURE.run(|| {
-        let Some(place) = unsafe { api::hooked_object(arguments, 2, PLACE) }? else {
-            return Ok(());
-        };
-        let name = unsafe { api::hooked_guid(arguments, 3) };
-        show(place, &message(name)?)
-    });
-    api::CALL_ORIGINAL
+    before_start(arguments, || {
+        message(unsafe { api::hooked_guid(arguments, 3) })
+    })
 }
 
 /// The text comes directly.
@@ -68,27 +63,29 @@ extern "C" fn before_unnamed(
     _: *const *mut c_void,
     _: u64,
 ) -> c_int {
+    before_start(arguments, || {
+        let text = unsafe { api::hooked_object(arguments, 3, "System.String") }?;
+        Ok(text.map(Object::to_text).unwrap_or_default())
+    })
+}
+
+fn before_start(arguments: *const usize, text: impl FnOnce() -> Result<String>) -> c_int {
     FEATURE.run(|| {
         let Some(place) = unsafe { api::hooked_object(arguments, 2, PLACE) }? else {
             return Ok(());
         };
-        let text = unsafe { api::hooked_object(arguments, 3, "System.String") }?;
-        show(place, &text.map(Object::to_text).unwrap_or_default())
+        let subtitle = Subtitle {
+            place: Kept::new(place)?,
+            pages: pages(&text()?),
+            progress: Progress::default(),
+            last_frame: Instant::now(),
+        };
+        let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        shown.retain(|other| other.place.object() != place);
+        shown.push(subtitle);
+        Ok(())
     });
     api::CALL_ORIGINAL
-}
-
-fn show(place: Object, text: &str) -> Result<()> {
-    let subtitle = Subtitle {
-        place: Kept::new(place)?,
-        pages: pages(text),
-        progress: Progress::default(),
-        last_frame: Instant::now(),
-    };
-    let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
-    shown.retain(|other| other.place.object() != place);
-    shown.push(subtitle);
-    Ok(())
 }
 
 /// Runs on every frame.

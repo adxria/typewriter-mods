@@ -31,9 +31,7 @@ impl Feature {
         if self.is_off() {
             return;
         }
-        let result = catch_unwind(AssertUnwindSafe(work))
-            .unwrap_or_else(|_| Err("the code panicked".to_owned()));
-        if let Err(error) = result
+        if let Err(error) = guard(work)
             && self.errors.fetch_add(1, Ordering::Relaxed) + 1 == MAX_ERRORS
         {
             api::log_error(&format!("{} is switched off: {error}", self.name));
@@ -48,9 +46,7 @@ impl Feature {
     /// Prepares the feature. It is switched off at once if that fails, which
     /// happens when an update of the game renames something.
     pub fn start(&self, setup: impl FnOnce() -> Result<()>) {
-        let result = catch_unwind(AssertUnwindSafe(setup))
-            .unwrap_or_else(|_| Err("the code panicked".to_owned()));
-        if let Err(error) = result {
+        if let Err(error) = guard(setup) {
             self.errors.store(MAX_ERRORS, Ordering::Relaxed);
             api::log_error(&format!("{} does not work: {error}", self.name));
         }
@@ -59,6 +55,11 @@ impl Feature {
     fn is_off(&self) -> bool {
         self.errors.load(Ordering::Relaxed) >= MAX_ERRORS
     }
+}
+
+/// Turns a panic into an error.
+fn guard(work: impl FnOnce() -> Result<()>) -> Result<()> {
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("the code panicked".to_owned()))
 }
 
 #[cfg(test)]

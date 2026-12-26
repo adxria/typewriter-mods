@@ -1,7 +1,5 @@
 //! Reads the interface that the engine draws.
 
-use std::sync::OnceLock;
-
 use crate::{
     Result,
     api::{self, Argument, Guid, Method, Object},
@@ -25,19 +23,13 @@ pub fn components(type_name: &str) -> Result<Vec<Object>> {
 
 /// The text with this name in the language of the game.
 pub fn message(name: Guid) -> Result<String> {
-    static GET: OnceLock<Method> = OnceLock::new();
     if name.is_empty() {
         return Ok(String::new());
     }
-    let get = match GET.get() {
-        Some(get) => *get,
-        None => {
-            let found = Method::find("via.gui.message", "get(System.Guid)")?;
-            *GET.get_or_init(|| found)
-        }
-    };
-    let text = get.call_static(&[Argument::Guid(&name)])?.string();
-    Ok(text.unwrap_or_default())
+    // REFramework remembers the methods that it has found.
+    let text = Method::find("via.gui.message", "get(System.Guid)")?
+        .call_static(&[Argument::Guid(&name)])?;
+    Ok(text.string().unwrap_or_default())
 }
 
 /// The text that a `via.gui.Text` shows, with its marks.

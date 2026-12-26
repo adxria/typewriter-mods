@@ -46,12 +46,11 @@ extern "C" fn watch_key(_: *mut c_void, message: c_uint, key: usize, details: is
 }
 
 extern "C" fn before_update() {
-    if REQUESTED.load(Ordering::Relaxed) {
-        REQUESTED.store(false, Ordering::Relaxed);
+    if REQUESTED.swap(false, Ordering::Relaxed) {
         FEATURE.run(|| {
             let item = match item_in_inventory()? {
-                Some(item) => Some(item),
                 None => item_in_menu()?,
+                item => item,
             };
             if let Some(item) = item {
                 send("item", item);

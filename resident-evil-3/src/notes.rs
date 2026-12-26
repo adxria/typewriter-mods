@@ -3,10 +3,7 @@
 use std::{
     cell::Cell,
     ffi::{c_int, c_void},
-    sync::{
-        OnceLock,
-        atomic::{AtomicI32, Ordering},
-    },
+    sync::atomic::{AtomicI32, Ordering},
 };
 
 use re_engine::{
@@ -30,7 +27,6 @@ const MAX_PAGES: i32 = 100;
 const NO_NOTE: i32 = -1;
 
 static FEATURE: Feature = Feature::new("sending notes");
-static GET_PAGE: OnceLock<Method> = OnceLock::new();
 
 /// The note that is open and has been sent.
 static OPEN_NOTE: AtomicI32 = AtomicI32::new(NO_NOTE);
@@ -43,9 +39,6 @@ thread_local! {
 
 pub fn start() {
     FEATURE.start(|| {
-        let page = Method::find("via.gui.message", "getMessageId(System.Guid, System.Int32)")?;
-        let _ = GET_PAGE.set(page);
-
         // A note is opened directly, after another note, or from its preview.
         let open = format!(
             "open(offline.File.ID, {VIEWER}.ViewMode, System.Boolean, System.Int32, \
@@ -121,7 +114,7 @@ fn read(note: i32, last_page: i32) -> Result<String> {
         .ok_or("the texts of the notes are missing")?
         .call("get_Item", &[Argument::Int(note)])?
         .guid();
-    let get_page = GET_PAGE.get().ok_or("not started")?;
+    let get_page = Method::find("via.gui.message", "getMessageId(System.Guid, System.Int32)")?;
 
     // The pages follow the title.
     let mut parts = Vec::new();
