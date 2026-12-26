@@ -1,6 +1,7 @@
 # typewriter for Resident Evil 3 Remake
 
-Sends text from the game to typewriter:
+Sends text from the game to
+[typewriter](https://github.com/adxria/typewriter):
 
 | Text                   | When                                              | Label      |
 | ---------------------- | ------------------------------------------------- | ---------- |
@@ -15,9 +16,10 @@ The mod only reads. It does not change the game, its files or your saves.
 1. Download `REFramework.zip` from the
    [nightly builds of REFramework](https://github.com/praydog/REFramework-nightly/releases)
    and put only its `dinput8.dll` into the game folder, next to `re3.exe`.
-2. Put `typewriter_re3.dll` and `typewriter_re3.toml` into
-   `reframework\plugins` in the game folder. Create the folders if they do not
-   exist.
+2. Download `typewriter-re3.zip` from the
+   [releases](https://github.com/adxria/typewriter-mods/releases) and extract it
+   into the game folder. It puts `typewriter_re3.dll` and `typewriter_re3.toml`
+   into `reframework\plugins`.
 3. Start typewriter and the game, in any order.
 
 To find the game folder in Steam, right-click the game and choose Manage >
@@ -25,13 +27,14 @@ Browse local files.
 
 ## Settings
 
-`typewriter_re3.toml` contains the key and the port of typewriter. Restart the
-game after changing it.
+`reframework\plugins\typewriter_re3.toml` contains the key and the port of
+typewriter. Restart the game after changing it.
 
 ## Remove
 
-Delete `typewriter_re3.dll` and `typewriter_re3.toml`. If you do not use
-REFramework for anything else, also delete these from the game folder:
+Delete `typewriter_re3.dll` and `typewriter_re3.toml` from
+`reframework\plugins`. If you do not use REFramework for anything else, also
+delete these from the game folder:
 
 - `dinput8.dll`
 - `reframework` (folder)
