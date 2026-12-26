@@ -12,7 +12,7 @@ use std::{
 use re_engine::{
     Feature, Result,
     api::{self, Kept, Method, Object},
-    message_of_text,
+    message,
     text::{Page, pages},
 };
 
@@ -30,7 +30,6 @@ static SHOWN: Mutex<Vec<Subtitle>> = Mutex::new(Vec::new());
 
 struct Subtitle {
     place: Kept,
-    /// Empty until the game has set the text.
     pages: Vec<Page>,
     progress: Progress,
     last_frame: Instant,
@@ -38,35 +37,58 @@ struct Subtitle {
 
 pub fn start() {
     FEATURE.start(|| {
-        // The text comes by its name or directly.
-        for text in ["System.Guid", "System.String"] {
-            Method::find(SUBTITLES, &format!("startDisp({PLACE}, {text})"))?
-                .hook(Some(before_start), None)?;
-        }
+        let start = |text| Method::find(SUBTITLES, &format!("startDisp({PLACE}, {text})"));
+        start("System.Guid")?.hook(Some(before_named), None)?;
+        start("System.String")?.hook(Some(before_unnamed), None)?;
         api::on_application_entry(c"UpdateBehavior", before_update)
     });
 }
 
-extern "C" fn before_start(
+/// The text comes by the name of its message.
+extern "C" fn before_named(
     _: c_int,
     arguments: *const usize,
     _: *const *mut c_void,
     _: u64,
 ) -> c_int {
     FEATURE.run(|| {
-        let place = unsafe { api::hooked_object(arguments, 2, PLACE) }?;
-        let subtitle = Subtitle {
-            place: Kept::new(place)?,
-            pages: Vec::new(),
-            progress: Progress::default(),
-            last_frame: Instant::now(),
+        let Some(place) = unsafe { api::hooked_object(arguments, 2, PLACE) }? else {
+            return Ok(());
         };
-        let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
-        shown.retain(|other| other.place.object() != place);
-        shown.push(subtitle);
-        Ok(())
+        let name = unsafe { api::hooked_guid(arguments, 3) };
+        show(place, &message(name)?)
     });
     api::CALL_ORIGINAL
+}
+
+/// The text comes directly.
+extern "C" fn before_unnamed(
+    _: c_int,
+    arguments: *const usize,
+    _: *const *mut c_void,
+    _: u64,
+) -> c_int {
+    FEATURE.run(|| {
+        let Some(place) = unsafe { api::hooked_object(arguments, 2, PLACE) }? else {
+            return Ok(());
+        };
+        let text = unsafe { api::hooked_object(arguments, 3, "System.String") }?;
+        show(place, &text.map(Object::to_text).unwrap_or_default())
+    });
+    api::CALL_ORIGINAL
+}
+
+fn show(place: Object, text: &str) -> Result<()> {
+    let subtitle = Subtitle {
+        place: Kept::new(place)?,
+        pages: pages(text),
+        progress: Progress::default(),
+        last_frame: Instant::now(),
+    };
+    let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    shown.retain(|other| other.place.object() != place);
+    shown.push(subtitle);
+    Ok(())
 }
 
 /// Runs on every frame.
@@ -101,12 +123,10 @@ impl Subtitle {
         if !text.call("get_ActualVisible", &[])?.bool() {
             return Ok(true);
         }
-        if self.pages.is_empty() {
-            self.pages = pages(&message_of_text(text)?);
-        }
         let page = page_number(text)?;
         if let Some(text) = self.progress.appeared(&self.pages, page, passed) {
             send("subtitle", text);
+            FEATURE.succeeded();
         }
         Ok(true)
     }

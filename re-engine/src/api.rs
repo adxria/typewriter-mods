@@ -281,8 +281,8 @@ impl Method {
 }
 
 /// An argument of a hooked method: 1 is the object whose method was called, 2 the
-/// first parameter. The game can use the same code for unrelated methods, so the
-/// type is checked.
+/// first parameter. The game can use the same code for unrelated methods, so
+/// objects of other types are left out.
 ///
 /// # Safety
 ///
@@ -291,12 +291,20 @@ pub unsafe fn hooked_object(
     arguments: *const usize,
     index: usize,
     type_name: &str,
-) -> Result<Object> {
+) -> Result<Option<Object>> {
     let object = unsafe { *arguments.add(index) } as Handle;
-    if !(api()?.objects.is_object)(object) || !Object(object).is_a(type_name)? {
-        return Err(format!("a hook did not receive a {type_name}"));
-    }
-    Ok(Object(object))
+    let expected = (api()?.objects.is_object)(object) && Object(object).is_a(type_name)?;
+    Ok(expected.then_some(Object(object)))
+}
+
+/// Like [`hooked_object`], for the name of a message.
+///
+/// # Safety
+///
+/// The argument must really be a `System.Guid`. Check an object among the other
+/// arguments first.
+pub unsafe fn hooked_guid(arguments: *const usize, index: usize) -> Guid {
+    unsafe { (*arguments.add(index) as *const Guid).read_unaligned() }
 }
 
 /// An object that the game cannot delete until this is dropped, which must

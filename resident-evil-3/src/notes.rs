@@ -70,7 +70,9 @@ extern "C" fn before_opening(
     _: u64,
 ) -> c_int {
     FEATURE.run(|| {
-        CALLED_VIEWER.set(Some(unsafe { api::hooked_object(arguments, 1, VIEWER) }?));
+        // Without this, an error would leave the viewer of an earlier call.
+        CALLED_VIEWER.set(None);
+        CALLED_VIEWER.set(unsafe { api::hooked_object(arguments, 1, VIEWER) }?);
         Ok(())
     });
     api::CALL_ORIGINAL
@@ -80,8 +82,18 @@ extern "C" fn after_opening(_: *mut usize, _: *mut c_void, _: u64) {
     FEATURE.run(|| CALLED_VIEWER.get().map_or(Ok(()), send_new_note));
 }
 
-extern "C" fn before_closing(_: c_int, _: *const usize, _: *const *mut c_void, _: u64) -> c_int {
-    OPEN_NOTE.store(NO_NOTE, Ordering::Relaxed);
+extern "C" fn before_closing(
+    _: c_int,
+    arguments: *const usize,
+    _: *const *mut c_void,
+    _: u64,
+) -> c_int {
+    FEATURE.run(|| {
+        if unsafe { api::hooked_object(arguments, 1, VIEWER) }?.is_some() {
+            OPEN_NOTE.store(NO_NOTE, Ordering::Relaxed);
+        }
+        Ok(())
+    });
     api::CALL_ORIGINAL
 }
 
@@ -96,6 +108,7 @@ fn send_new_note(viewer: Object) -> Result<()> {
     if OPEN_NOTE.swap(note, Ordering::Relaxed) != note && note != NO_NOTE {
         let last_page = viewer.call("get_LastPage", &[])?.int();
         send("note", read(note, last_page)?);
+        FEATURE.succeeded();
     }
     Ok(())
 }

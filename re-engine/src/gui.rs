@@ -41,7 +41,7 @@ pub fn message(name: Guid) -> Result<String> {
 }
 
 /// The text that a `via.gui.Text` shows, with its marks.
-pub fn message_of_text(text: Object) -> Result<String> {
+fn message_of_text(text: Object) -> Result<String> {
     let named = message(text.call("get_MessageId", &[])?.guid())?;
     // Texts with gaps for numbers are filled in by the game. In all others, the
     // own text can be a leftover from the design of the interface.

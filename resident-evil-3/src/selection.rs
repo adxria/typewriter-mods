@@ -55,6 +55,7 @@ extern "C" fn before_update() {
             };
             if let Some(item) = item {
                 send("item", item);
+                FEATURE.succeeded();
             }
             Ok(())
         });
