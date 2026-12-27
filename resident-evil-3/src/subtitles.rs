@@ -16,7 +16,7 @@ use re_engine::{
     text::{Page, pages},
 };
 
-use crate::send;
+use crate::{SUBTITLE, send};
 
 const SUBTITLES: &str = "offline.gui.SubTitleBehavior";
 
@@ -122,7 +122,7 @@ impl Subtitle {
         }
         let page = page_number(text)?;
         if let Some(text) = self.progress.appeared(&self.pages, page, passed) {
-            send("subtitle", text);
+            send(SUBTITLE, text);
             FEATURE.succeeded();
         }
         Ok(true)

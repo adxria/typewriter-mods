@@ -13,7 +13,7 @@ use re_engine::{
     text::clean,
 };
 
-use crate::send;
+use crate::{NOTE, send};
 
 const VIEWER: &str = "offline.gui.EsFileBehavior";
 const FILES: &str = "offline.gamemastering.UIFileManager";
@@ -100,7 +100,7 @@ fn send_new_note(viewer: Object) -> Result<()> {
     };
     if OPEN_NOTE.swap(note, Ordering::Relaxed) != note && note != NO_NOTE {
         let last_page = viewer.call("get_LastPage", &[])?.int();
-        send("note", read(note, last_page)?);
+        send(NOTE, read(note, last_page)?);
         FEATURE.succeeded();
     }
     Ok(())

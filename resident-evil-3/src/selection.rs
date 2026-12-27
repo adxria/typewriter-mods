@@ -13,7 +13,7 @@ use re_engine::{
     texts,
 };
 
-use crate::send;
+use crate::{ITEM, send};
 
 const WM_KEYDOWN: c_uint = 0x0100;
 
@@ -53,7 +53,7 @@ extern "C" fn before_update() {
                 item => item,
             };
             if let Some(item) = item {
-                send("item", item);
+                send(ITEM, item);
                 FEATURE.succeeded();
             }
             Ok(())

@@ -3,15 +3,17 @@
 Sends text from the game to
 [typewriter](https://github.com/adxria/typewriter):
 
-| Text                   | When                                              | Label      |
-| ---------------------- | ------------------------------------------------- | ---------- |
-| Subtitles              | when each line appears                            | `subtitle` |
-| Notes and files        | when one is opened, with all of its pages         | `note`     |
-| Menus and inventory    | when you press X: the selected item and its text  | `item`     |
+| Text                   | When                                              | Tab       |
+| ---------------------- | ------------------------------------------------- | --------- |
+| Subtitles              | when each line appears                            | Subtitles |
+| Notes and files        | when one is opened, with all of its pages         | Notes     |
+| Menus and inventory    | when you press X: the selected item and its text  | Items     |
 
 The mod only reads. It does not change the game, its files or your saves.
 
 ## Install
+
+You need typewriter 0.2 or later.
 
 1. Download `REFramework.zip` from the
    [nightly builds of REFramework](https://github.com/praydog/REFramework-nightly/releases)

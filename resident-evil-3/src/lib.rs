@@ -7,7 +7,7 @@ mod subtitles;
 use std::sync::OnceLock;
 
 use re_engine::{
-    Result, Sender,
+    Game, Result, Sender, Tab,
     api::{self, Param, Version},
     config::Config,
 };
@@ -18,14 +18,33 @@ const DEFAULTS: Config = Config {
     key: b'X' as u16,
 };
 
-/// The title of the game window.
-const GAME: &str = "RESIDENT EVIL 3";
+const SUBTITLE: &str = "subtitle";
+const NOTE: &str = "note";
+const ITEM: &str = "item";
+
+const GAME: Game = Game {
+    name: "RESIDENT EVIL 3",
+    tabs: &[
+        Tab {
+            id: SUBTITLE,
+            name: "Subtitles",
+        },
+        Tab {
+            id: NOTE,
+            name: "Notes",
+        },
+        Tab {
+            id: ITEM,
+            name: "Items",
+        },
+    ],
+};
 
 static SENDER: OnceLock<Sender> = OnceLock::new();
 
-fn send(label: &'static str, text: String) {
+fn send(tab: &'static str, text: String) {
     if let Some(sender) = SENDER.get() {
-        sender.send(label, text);
+        sender.send(tab, text);
     }
 }
 
