@@ -28,14 +28,17 @@ const GAME: Game = Game {
         Tab {
             id: SUBTITLE,
             name: "Subtitles",
+            has_pictures: true,
         },
         Tab {
             id: NOTE,
             name: "Notes",
+            has_pictures: false,
         },
         Tab {
             id: ITEM,
             name: "Items",
+            has_pictures: false,
         },
     ],
 };

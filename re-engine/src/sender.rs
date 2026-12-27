@@ -4,6 +4,7 @@ use std::{
     fmt::Write as _,
     io::{self, Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpStream},
+    process,
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread,
     time::Duration,
@@ -23,6 +24,8 @@ pub struct Tab {
     /// to move the old texts by hand.
     pub id: &'static str,
     pub name: &'static str,
+    /// Whether typewriter saves a picture of the game with each text.
+    pub has_pictures: bool,
 }
 
 /// What typewriter has to know about a game.
@@ -70,12 +73,21 @@ impl Sender {
 
 fn send_all(lines: &Receiver<Line>, port: u16, game: &Game) {
     let mut is_known = introduce(port, game);
+    let mut complaint = String::new();
     for line in lines {
         // typewriter may have been started after the game. Not running is normal
         // and not worth a line in the log.
         is_known = is_known || introduce(port, game);
         if is_known {
-            let _ = request(port, "POST /api/lines", &text_body(&line, game));
+            let answer = request(port, "POST /api/lines", &text_body(&line, game));
+            // The same problem with every text is worth only one line in the log.
+            if let Ok(Answer { status, body }) = answer
+                && !(200..300).contains(&status)
+                && body != complaint
+            {
+                api::log_error(&format!("typewriter refused a text: {body}"));
+                complaint = body;
+            }
         }
     }
 }
@@ -119,9 +131,16 @@ fn request(port: u16, request: &str, body: &str) -> io::Result<Answer> {
     })
 }
 
+/// With the number of the program that shows the text, typewriter takes a picture
+/// of its window.
 fn text_body(line: &Line, game: &Game) -> String {
+    let mut tabs = game.tabs.iter();
+    let process = match tabs.find(|tab| tab.id == line.tab) {
+        Some(tab) if tab.has_pictures => format!(r#","process":{}"#, process::id()),
+        _ => String::new(),
+    };
     format!(
-        r#"{{"text":{},"tab":{},"game":{}}}"#,
+        r#"{{"text":{},"tab":{},"game":{}{process}}}"#,
         json(&line.text),
         json(line.tab),
         json(game.name)
@@ -174,10 +193,12 @@ mod tests {
             Tab {
                 id: "note",
                 name: "Notes",
+                has_pictures: false,
             },
             Tab {
                 id: "item",
                 name: "Items",
+                has_pictures: true,
             },
         ],
     };
@@ -218,6 +239,16 @@ mod tests {
             body,
             r#"{"text":"一行目\n\"二\\行目\"\u0009","tab":"note","game":"A \"Game\""}"#
         );
+    }
+
+    #[test]
+    fn asks_for_pictures() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let sender = Sender::start(listener.local_addr().unwrap().port(), GAME).unwrap();
+        sender.send("item", "text".to_owned());
+        receive(&listener);
+        let process = format!(r#","process":{}}}"#, process::id());
+        assert!(receive(&listener).ends_with(&process));
     }
 
     #[test]
