@@ -1,5 +1,5 @@
 [workspace]
-members = ["re-engine", "resident-evil-3", "sender"]
+members = ["pokemon-black-white-2", "re-engine", "resident-evil-3", "sender"]
 resolver = "3"
 
 [workspace.package]
