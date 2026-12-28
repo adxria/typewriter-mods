@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "re-engine"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "typewriter_re3"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "re-engine",
 ]
