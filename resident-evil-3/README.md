@@ -9,8 +9,9 @@ Sends text from the game to
 | Notes and files        | when one is opened, with all of its pages         | Notes     |
 | Menus and inventory    | when you press X: the selected item and its text  | Items     |
 
-With each subtitle, typewriter also saves a picture of the game. You can turn this
-off in the settings of typewriter.
+With each subtitle, typewriter also saves a picture and the sound of the game. You can
+turn the pictures off in the settings of typewriter, and the sound on its page for
+the mod.
 
 The mod only reads. It does not change the game, its files or your saves.
 

@@ -5,14 +5,17 @@ use std::{
     io::{self, Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpStream},
     process,
-    sync::mpsc::{Receiver, SyncSender, sync_channel},
+    sync::{
+        Arc, OnceLock,
+        mpsc::{Receiver, SyncSender, sync_channel},
+    },
     thread,
     time::Duration,
 };
 
 use crate::api;
 
-/// Texts that wait while typewriter is busy. More than this are dropped.
+/// Messages that wait while typewriter is busy. More than this are dropped.
 const QUEUE: usize = 32;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
@@ -24,8 +27,6 @@ pub struct Tab {
     /// to move the old texts by hand.
     pub id: &'static str,
     pub name: &'static str,
-    /// Whether typewriter saves a picture of the game with each text.
-    pub has_pictures: bool,
 }
 
 /// What typewriter has to know about a game.
@@ -37,59 +38,138 @@ pub struct Game {
     pub tabs: &'static [Tab],
 }
 
-/// Text on its way to typewriter, see `docs/mod-api.md` there.
-struct Line {
-    tab: &'static str,
-    text: String,
+/// The id of a spoken line, once typewriter has answered.
+type Id = Arc<OnceLock<u64>>;
+
+/// On its way to typewriter, see `docs/mod-api.md` there.
+enum Message {
+    Line {
+        tab: &'static str,
+        text: String,
+        /// Only if the game speaks the line.
+        spoken: Option<Id>,
+    },
+    /// Something has happened to a spoken line.
+    Moment(Id, &'static str),
+}
+
+/// A line that the game speaks. It has ended when this is dropped.
+pub struct Spoken {
+    id: Id,
+    is_paused: bool,
+    queue: SyncSender<Message>,
 }
 
 struct Answer {
     status: u16,
-    /// What was wrong, if the request was refused.
+    /// The saved text, or what was wrong if the request was refused.
     body: String,
 }
 
 pub struct Sender {
-    queue: SyncSender<Line>,
+    queue: SyncSender<Message>,
 }
 
 impl Sender {
     pub fn start(port: u16, game: Game) -> io::Result<Self> {
-        let (queue, lines) = sync_channel(QUEUE);
+        let (queue, messages) = sync_channel(QUEUE);
         thread::Builder::new()
             .name("typewriter".to_owned())
-            .spawn(move || send_all(&lines, port, &game))?;
+            .spawn(move || send_all(&messages, port, &game))?;
         Ok(Self { queue })
     }
 
     /// Returns at once. The text is dropped if typewriter is not running or too
     /// many texts are waiting.
     pub fn send(&self, tab: &'static str, text: String) {
-        if !text.is_empty() {
-            let _ = self.queue.try_send(Line { tab, text });
+        self.queue_line(tab, text, None);
+    }
+
+    /// Does the same with a line that the game speaks, when the game shows it.
+    /// typewriter also saves a picture and the sound of the game.
+    pub fn speak(&self, tab: &'static str, text: String) -> Option<Spoken> {
+        let id = Id::default();
+        self.queue_line(tab, text, Some(id.clone()))
+            .then(|| Spoken {
+                id,
+                is_paused: false,
+                queue: self.queue.clone(),
+            })
+    }
+
+    fn queue_line(&self, tab: &'static str, text: String, spoken: Option<Id>) -> bool {
+        !text.is_empty()
+            && self
+                .queue
+                .try_send(Message::Line { tab, text, spoken })
+                .is_ok()
+    }
+}
+
+impl Spoken {
+    /// Whether the user has paused the game. This can be called on every frame,
+    /// because only changes are sent.
+    pub fn set_paused(&mut self, is_paused: bool) {
+        if self.is_paused != is_paused {
+            self.is_paused = is_paused;
+            self.tell(if is_paused { "paused" } else { "continued" });
+        }
+    }
+
+    fn tell(&self, moment: &'static str) {
+        let _ = self
+            .queue
+            .try_send(Message::Moment(self.id.clone(), moment));
+    }
+}
+
+impl Drop for Spoken {
+    fn drop(&mut self) {
+        self.tell("ended");
+    }
+}
+
+fn send_all(messages: &Receiver<Message>, port: u16, game: &Game) {
+    let mut is_known = introduce(port, game);
+    let mut complaint = String::new();
+    for message in messages {
+        let (tab, text, spoken) = match message {
+            Message::Line { tab, text, spoken } => (tab, text, spoken),
+            Message::Moment(id, moment) => {
+                // typewriter does not know the line if it was not running.
+                if let Some(id) = id.get() {
+                    let _ = request(port, &format!("PUT /api/lines/{id}/sound"), &json(moment));
+                }
+                continue;
+            }
+        };
+        // typewriter may have been started after the game. Not running is normal
+        // and not worth a line in the log.
+        is_known = is_known || introduce(port, game);
+        if !is_known {
+            continue;
+        }
+        let body = text_body(tab, &text, spoken.is_some(), game);
+        let Ok(Answer { status, body }) = request(port, "POST /api/lines", &body) else {
+            continue;
+        };
+        if (200..300).contains(&status) {
+            if let Some((spoken, id)) = spoken.zip(id_in(&body)) {
+                let _ = spoken.set(id);
+            }
+        } else if body != complaint {
+            // The same problem with every text is worth only one line in the log.
+            api::log_error(&format!("typewriter refused a text: {body}"));
+            complaint = body;
         }
     }
 }
 
-fn send_all(lines: &Receiver<Line>, port: u16, game: &Game) {
-    let mut is_known = introduce(port, game);
-    let mut complaint = String::new();
-    for line in lines {
-        // typewriter may have been started after the game. Not running is normal
-        // and not worth a line in the log.
-        is_known = is_known || introduce(port, game);
-        if is_known {
-            let answer = request(port, "POST /api/lines", &text_body(&line, game));
-            // The same problem with every text is worth only one line in the log.
-            if let Ok(Answer { status, body }) = answer
-                && !(200..300).contains(&status)
-                && body != complaint
-            {
-                api::log_error(&format!("typewriter refused a text: {body}"));
-                complaint = body;
-            }
-        }
-    }
+/// Finds the id in a saved text.
+fn id_in(body: &str) -> Option<u64> {
+    let (_, id) = body.split_once(r#""id":"#)?;
+    let end = id.find(|character: char| !character.is_ascii_digit());
+    id[..end?].parse().ok()
 }
 
 /// Tells typewriter which tabs the game has. Returns whether it has answered.
@@ -131,18 +211,18 @@ fn request(port: u16, request: &str, body: &str) -> io::Result<Answer> {
     })
 }
 
-/// With the number of the program that shows the text, typewriter takes a picture
-/// of its window.
-fn text_body(line: &Line, game: &Game) -> String {
-    let mut tabs = game.tabs.iter();
-    let process = match tabs.find(|tab| tab.id == line.tab) {
-        Some(tab) if tab.has_pictures => format!(r#","process":{}"#, process::id()),
-        _ => String::new(),
+/// With the number of the program that speaks the text, typewriter takes a picture
+/// of its window and records its sound.
+fn text_body(tab: &str, text: &str, is_spoken: bool, game: &Game) -> String {
+    let process = if is_spoken {
+        format!(r#","process":{},"sound":true"#, process::id())
+    } else {
+        String::new()
     };
     format!(
         r#"{{"text":{},"tab":{},"game":{}{process}}}"#,
-        json(&line.text),
-        json(line.tab),
+        json(text),
+        json(tab),
         json(game.name)
     )
 }
@@ -193,12 +273,10 @@ mod tests {
             Tab {
                 id: "note",
                 name: "Notes",
-                has_pictures: false,
             },
             Tab {
                 id: "item",
                 name: "Items",
-                has_pictures: true,
             },
         ],
     };
@@ -208,13 +286,12 @@ mod tests {
         let (mut stream, _) = listener.accept().unwrap();
         let mut request = Vec::new();
         let mut buffer = [0; 1024];
-        while !request.ends_with(b"}") {
+        while !request.ends_with(b"}") && !request.ends_with(b"d\"") {
             let length = stream.read(&mut buffer).unwrap();
             request.extend_from_slice(&buffer[..length]);
         }
-        stream
-            .write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n")
-            .unwrap();
+        let answer = "HTTP/1.1 201 Created\r\n\r\n{\"id\":42,\"time\":7,\"text\":\"\"}";
+        stream.write_all(answer.as_bytes()).unwrap();
         String::from_utf8(request).unwrap()
     }
 
@@ -242,13 +319,30 @@ mod tests {
     }
 
     #[test]
-    fn asks_for_pictures() {
+    fn says_what_happens_to_spoken_lines() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let sender = Sender::start(listener.local_addr().unwrap().port(), GAME).unwrap();
-        sender.send("item", "text".to_owned());
+        let mut spoken = sender.speak("item", "text".to_owned()).unwrap();
+        for is_paused in [false, true, true, false] {
+            spoken.set_paused(is_paused);
+        }
+        drop(spoken);
+        assert!(sender.speak("item", String::new()).is_none());
         receive(&listener);
-        let process = format!(r#","process":{}}}"#, process::id());
-        assert!(receive(&listener).ends_with(&process));
+        let fields = format!(r#","process":{},"sound":true}}"#, process::id());
+        assert!(receive(&listener).ends_with(&fields));
+        for moment in ["paused", "continued", "ended"] {
+            let request = receive(&listener);
+            assert!(request.starts_with("PUT /api/lines/42/sound HTTP/1.1\r\n"));
+            assert!(request.ends_with(&format!("\r\n\r\n\"{moment}\"")));
+        }
+    }
+
+    #[test]
+    fn finds_ids() {
+        assert_eq!(id_in(r#"{"id":12,"time":5,"text":"\"id\":3"}"#), Some(12));
+        assert_eq!(id_in(r#"{"id":"a"}"#), None);
+        assert_eq!(id_in(""), None);
     }
 
     #[test]

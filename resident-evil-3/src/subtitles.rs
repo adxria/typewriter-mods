@@ -1,4 +1,4 @@
-//! Sends subtitles when they appear.
+//! Sends subtitles when they appear, and says when they are over.
 //!
 //! The game hands over all subtitles of a cutscene at once and then turns their
 //! pages, so every page has to wait for its turn.
@@ -10,13 +10,13 @@ use std::{
 };
 
 use re_engine::{
-    Feature, Result,
+    Feature, Result, Spoken,
     api::{self, Kept, Method, Object},
     message,
     text::{Page, pages},
 };
 
-use crate::{SUBTITLE, send};
+use crate::{SUBTITLE, speak};
 
 const SUBTITLES: &str = "offline.gui.SubTitleBehavior";
 
@@ -33,6 +33,8 @@ struct Subtitle {
     pages: Vec<Page>,
     progress: Progress,
     last_frame: Instant,
+    /// The page that was sent last.
+    line: Option<Spoken>,
 }
 
 pub fn start() {
@@ -79,6 +81,7 @@ fn before_start(arguments: *const usize, text: impl FnOnce() -> Result<String>) 
             pages: pages(&text()?),
             progress: Progress::default(),
             last_frame: Instant::now(),
+            line: None,
         };
         let mut shown = SHOWN.lock().unwrap_or_else(PoisonError::into_inner);
         shown.retain(|other| other.place.object() != place);
@@ -104,8 +107,8 @@ extern "C" fn before_update() {
 }
 
 impl Subtitle {
-    /// Sends the page that has appeared. Returns whether the subtitle is still
-    /// on the screen.
+    /// Sends the page that has appeared, and what happens to it. Returns whether
+    /// the subtitle is still on the screen.
     fn update(&mut self) -> Result<bool> {
         let place = self.place.object();
         if !place.call("get_IsUse", &[])?.bool() {
@@ -117,12 +120,19 @@ impl Subtitle {
         let passed = self.last_frame.elapsed();
         self.last_frame = Instant::now();
         // The game hides subtitles while it is paused.
-        if !text.call("get_ActualVisible", &[])?.bool() {
+        let is_paused = !text.call("get_ActualVisible", &[])?.bool();
+        if let Some(line) = &mut self.line {
+            line.set_paused(is_paused);
+        }
+        if is_paused {
             return Ok(true);
         }
         let page = page_number(text)?;
+        if page != self.progress.page {
+            self.line = None;
+        }
         if let Some(text) = self.progress.appeared(&self.pages, page, passed) {
-            send(SUBTITLE, text);
+            self.line = speak(SUBTITLE, text);
             FEATURE.succeeded();
         }
         Ok(true)

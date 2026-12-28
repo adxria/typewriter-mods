@@ -7,7 +7,7 @@ mod subtitles;
 use std::sync::OnceLock;
 
 use re_engine::{
-    Game, Result, Sender, Tab,
+    Game, Result, Sender, Spoken, Tab,
     api::{self, Param, Version},
     config::Config,
 };
@@ -28,17 +28,14 @@ const GAME: Game = Game {
         Tab {
             id: SUBTITLE,
             name: "Subtitles",
-            has_pictures: true,
         },
         Tab {
             id: NOTE,
             name: "Notes",
-            has_pictures: false,
         },
         Tab {
             id: ITEM,
             name: "Items",
-            has_pictures: false,
         },
     ],
 };
@@ -49,6 +46,10 @@ fn send(tab: &'static str, text: String) {
     if let Some(sender) = SENDER.get() {
         sender.send(tab, text);
     }
+}
+
+fn speak(tab: &'static str, text: String) -> Option<Spoken> {
+    SENDER.get()?.speak(tab, text)
 }
 
 #[unsafe(no_mangle)]

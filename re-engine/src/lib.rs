@@ -13,7 +13,7 @@ pub mod text;
 
 pub use feature::Feature;
 pub use gui::{components, is_shown, message, texts};
-pub use sender::{Game, Sender, Tab};
+pub use sender::{Game, Sender, Spoken, Tab};
 
 /// Errors only end up in the log, so a sentence is enough.
 pub type Result<T> = std::result::Result<T, String>;
