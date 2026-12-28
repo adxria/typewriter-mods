@@ -8,7 +8,6 @@ pub mod api;
 pub mod config;
 mod feature;
 mod gui;
-mod sender;
 pub mod text;
 
 pub use feature::Feature;

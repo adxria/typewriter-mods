@@ -5,6 +5,13 @@ version = 4
 [[package]]
 name = "re-engine"
 version = "0.3.0"
+dependencies = [
+ "sender",
+]
+
+[[package]]
+name = "sender"
+version = "0.3.0"
 
 [[package]]
 name = "typewriter_re3"

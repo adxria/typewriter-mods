@@ -4,7 +4,7 @@ mod notes;
 mod selection;
 mod subtitles;
 
-use std::sync::OnceLock;
+use std::{process, sync::OnceLock};
 
 use re_engine::{
     Game, Result, Sender, Spoken, Tab,
@@ -73,7 +73,7 @@ fn start() -> Result<()> {
         api::log_error(&format!("{error}. The default settings apply."));
         DEFAULTS
     });
-    let sender = Sender::start(config.port, GAME)
+    let sender = Sender::start(config.port, GAME, process::id(), api::log_error)
         .map_err(|error| format!("could not start the thread that sends text: {error}"))?;
     let _ = SENDER.set(sender);
 
