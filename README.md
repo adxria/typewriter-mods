@@ -7,7 +7,7 @@ are no reading mistakes, and nothing has to be pressed for subtitles and notes.
 
 | Game                                                 | Folder                                           |
 | ---------------------------------------------------- | ------------------------------------------------ |
-| Final Fantasy VII Remake Intergrade (not tested yet) | [final-fantasy-7-remake](final-fantasy-7-remake) |
+| Final Fantasy VII Remake Intergrade (little tested)  | [final-fantasy-7-remake](final-fantasy-7-remake) |
 | Pokémon Black 2 and White 2                          | [pokemon-black-white-2](pokemon-black-white-2)   |
 | Resident Evil 3 Remake                               | [resident-evil-3](resident-evil-3)               |
 

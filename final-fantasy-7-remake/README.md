@@ -39,8 +39,10 @@ a key that you do not use in the game.
 
 ## Tested with
 
-Not with the game yet, only with a program that stands in for it. The mod was written
-for version 1.0.0.7 from what others have found out about the game.
+Only briefly with the game, in English and with the keyboard, where it seemed to work.
+The battle tutorials were added after that and are tested only with a program that
+stands in for the game. The mod was written for version 1.0.0.7 from what others have
+found out about the game.
 
 ## If text is missing
 
