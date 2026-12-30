@@ -1,0 +1,10 @@
+[package]
+name = "typewriter_ff7r"
+description = "Send text from Final Fantasy VII Remake Intergrade to typewriter"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sender = { path = "../sender" }
