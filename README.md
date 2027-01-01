@@ -24,7 +24,13 @@ You need [Rust](https://rustup.rs).
 cargo build --release
 ```
 
-Each mod is a DLL or a program in `target/release`.
+Each mod is a DLL or a program for Windows in `target/release`, so build them there. The
+DLLs also work on Linux, inside of games that run with Proton. The tests of the shared
+parts and the mod for Resident Evil 3 also run on Linux:
+
+```
+cargo test -p sender -p re-engine -p typewriter_re3
+```
 
 ## License
 

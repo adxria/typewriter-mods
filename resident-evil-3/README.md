@@ -31,6 +31,16 @@ You need typewriter 0.3 or later. Older versions refuse the subtitles.
 To find the game folder in Steam, right-click the game and choose Manage >
 Browse local files.
 
+### On Linux
+
+The game runs with Proton, and the same files work there. You need typewriter 0.4 or
+later, which is the first version for Linux. One more step makes Proton use REFramework:
+right-click the game in Steam, choose Properties and enter this under Launch Options:
+
+```
+WINEDLLOVERRIDES="dinput8=n,b" %command%
+```
+
 ## Settings
 
 `reframework\plugins\typewriter_re3.toml` contains the key and the port of
@@ -40,7 +50,7 @@ typewriter. Restart the game after changing it.
 
 Delete `typewriter_re3.dll` and `typewriter_re3.toml` from
 `reframework\plugins`. If you do not use REFramework for anything else, also
-delete these from the game folder:
+delete these from the game folder, and on Linux the launch option:
 
 - `dinput8.dll`
 - `reframework` (folder)
@@ -53,6 +63,8 @@ delete these from the game folder:
 - Resident Evil 3 Remake on Steam, build 24468913, with ray tracing support, in
   Japanese
 - REFramework nightly 01481 (186a343)
+- On Linux: Proton Experimental 11.0 (20261221) with Hyprland. Subtitles with their
+  pictures and sound, notes and menus work in the first scenes of the game.
 
 The mod needs REFramework with plugin API 1.17 or later. An update of the game
 can break a part of the mod. That part then switches itself off and writes one
